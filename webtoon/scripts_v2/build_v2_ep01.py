@@ -1,4 +1,4 @@
-# 새 그림체 1화 「괴물의 편지를 읽는 법」 1화 — 파일럿 12컷 + 중간 10컷
+# 『분별의 시대』 웹툰 1화 — 파일럿 12컷 + 중간 10컷
 import sys
 sys.path.insert(0, '/home/claude/webtoon/v2'); sys.path.insert(0, '/home/claude/webtoon')
 from v2_common import *
@@ -13,7 +13,7 @@ gap(10)
 c2 = img('p02'); narbox(c2, '이 도시는 잘 놀라지 않는다.', (24, 24)); add(c2)
 ph = raw('p02').crop((340, 175, 460, 295))
 ins, x = place(ph, 300, 'r', 70); add(ins)
-add(small_text('지난주, 검은여우가 죽었다.', 26, (226, 222, 214), 130))
+add(small_text('일 년 전, 검은여우가 사라졌다.', 26, (226, 222, 214), 130))
 gap(20)
 c = img('n01'); narbox(c, '사흘 동안, 도시의 모든 화면이 같은 얼굴을 비췄다.', (24, c.height - 24), maxw=560, anchor='lb'); add(c)
 add(small_text('나흘째부터는 아무도 묻지 않았다.', 22, (150, 146, 140), 110))

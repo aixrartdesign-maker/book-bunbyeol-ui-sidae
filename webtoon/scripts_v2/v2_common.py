@@ -48,23 +48,17 @@ def red_drop(h=260):
     return im
 
 
-def title_card(title='괴물의 편지를 읽는 법', sub='원작 · 안지아 장편소설 『분별의 시대』'):
+def title_card(ep='1화', name='회색열', sub='안지아 장편소설 원작'):
     im = Image.new('RGB', (W, 620), (4, 4, 5)); d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FD + 'GowunBatang-Bold.ttf', 58)
-    lines = ['괴물의 편지를', '읽는 법']
-    y = 190
-    INKC = (236, 232, 224)
-    # 1행: '괴물' + 빨간 '의' + ' 편지를' — 포스터처럼 '의'만 붉게
-    parts = [('괴물', INKC), ('의', RED), (' 편지를', INKC)]
+    f = ImageFont.truetype(FD + 'GowunBatang-Bold.ttf', 84); INKC = (236, 232, 224)
+    parts = [('분별', INKC), ('의', RED), (' 시대', INKC)]  # 책과 포스터처럼 '의'만 붉게
     tw = sum(d.textlength(p, font=f) for p, _ in parts); x = (W - tw) / 2
     for p, c in parts:
-        d.text((x, y), p, font=f, fill=c); x += d.textlength(p, font=f)
-    y += 84
-    l = lines[1]; d.text(((W - d.textlength(l, font=f)) / 2, y), l, font=f, fill=INKC)
-    fs = ImageFont.truetype(FD + 'GowunBatang-Regular.ttf', 20)
-    d.text(((W - d.textlength(sub, font=fs)) / 2, 420), sub, font=fs, fill=(140, 136, 128))
-    f1 = ImageFont.truetype(FD + 'NanumSquareB.ttf', 22)
-    t = '1화'; d.text(((W - d.textlength(t, font=f1)) / 2, 130), t, font=f1, fill=(232, 176, 104))
+        d.text((x, 216), p, font=f, fill=c); x += d.textlength(p, font=f)
+    f1 = ImageFont.truetype(FD + 'NanumSquareB.ttf', 26); t = f'{ep}   {name}'
+    d.text(((W - d.textlength(t, font=f1)) / 2, 142), t, font=f1, fill=(232, 176, 104))
+    fs = ImageFont.truetype(FD + 'GowunBatang-Regular.ttf', 22)
+    d.text(((W - d.textlength(sub, font=fs)) / 2, 400), sub, font=fs, fill=(150, 146, 138))
     return im
 
 
