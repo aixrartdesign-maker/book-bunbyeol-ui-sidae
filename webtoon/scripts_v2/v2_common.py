@@ -7,7 +7,31 @@ from PIL import ImageFilter
 C.PANELS[0] = '/home/claude/webtoon/pilot/panels/'  # 회차마다 바꿈
 _img0 = C.img
 def img(name, **k):
-    return color_script(_img0(name, **k))
+    im = color_script(_img0(name, **k)); im.art = im.copy()  # 글자를 얹기 전 그림(가장자리 처리에 쓴다)
+    return im
+
+
+def black(h, text=None, font=None, fill=None):
+    """쉬는 구간 — 바탕색은 어디서나 BG 하나만 쓴다"""
+    return Image.new('RGB', (W, h), BG)
+
+
+def degel_record(paras):
+    """매 화 마지막: 데겔의 기록 — 칸 없이 바탕 위에 호박색 글자와 빛번짐만"""
+    from lettering import F_DEGEL, AMBER, _lines
+    fT = ImageFont.truetype(FD + 'NanumSquareB.ttf', 24); lh = int(F_DEGEL.size * 1.7)
+    ls = [_lines(p, F_DEGEL, 600)[0] for p in paras]
+    H = 190 + lh * sum(map(len, ls)) + 20 * len(ls)
+    g = Image.new('RGBA', (W, H), AMBER + (0,)); d = ImageDraw.Draw(g)
+    d.text((100, 50), '데겔의 기록', font=fT, fill=(240, 196, 128, 255)); y = 116
+    for pl in ls:
+        for l in pl: d.text((100, y), l, font=F_DEGEL, fill=AMBER + (255,)); y += lh
+        y += 20
+    d.rectangle((100, y - 10, 114, y + 18), fill=AMBER + (230,))
+    im = Image.new('RGB', (W, H), BG)
+    gl = g.filter(ImageFilter.GaussianBlur(7)); gl.putalpha(gl.split()[3].point(lambda v: int(v * .45)))
+    im.paste(gl, (0, 0), gl); im.paste(g, (0, 0), g)
+    return im
 RED = (200, 50, 58)
 FD = '/home/claude/fonts/'
 
@@ -27,7 +51,7 @@ def place(im, w, align='c', pad=0, bg=BG):
     im = fitw(im, w)
     out = Image.new('RGB', (W, im.height), bg)
     x = {'l': pad, 'c': (W - w) // 2, 'r': W - w - pad}[align]
-    out.paste(im, (x, 0))
+    out.paste(im, (x, 0)); out.art = out.copy()
     return out, x
 
 
@@ -39,7 +63,7 @@ def small_text(t, size=22, fill=(150, 146, 140), h=120, font='GowunBatang-Regula
 
 
 def red_drop(h=260):
-    im = Image.new('RGB', (W, h), (4, 4, 5)); d = ImageDraw.Draw(im)
+    im = Image.new('RGB', (W, h), BG); d = ImageDraw.Draw(im)
     cx, cy = W // 2, h // 2 + 10
     g = Image.new('RGBA', im.size, (0, 0, 0, 0)); gd = ImageDraw.Draw(g)
     gd.ellipse((cx - 14, cy - 6, cx + 14, cy + 22), fill=RED + (255,))
@@ -49,16 +73,18 @@ def red_drop(h=260):
 
 
 def title_card(ep='1화', name='회색열', sub='안지아 장편소설 원작'):
-    im = Image.new('RGB', (W, 620), (4, 4, 5)); d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FD + 'GowunBatang-Bold.ttf', 84); INKC = (236, 232, 224)
-    parts = [('분별', INKC), ('의', RED), (' 시대', INKC)]  # 책과 포스터처럼 '의'만 붉게
-    tw = sum(d.textlength(p, font=f) for p, _ in parts); x = (W - tw) / 2
-    for p, c in parts:
-        d.text((x, 216), p, font=f, fill=c); x += d.textlength(p, font=f)
+    """제목은 책 표지와 같은 로고를 쓴다: '의'의 ㅇ 하나만 빨간 핏방울"""
+    im = Image.new('RGB', (W, 620), BG); d = ImageDraw.Draw(im)
+    lg = Image.open('/home/claude/webtoon/logo_dark.png').convert('RGB')
+    a = np.asarray(lg); al = a.max(2)
+    ink = (a.max(2) - a.min(2) > 60); al = np.where(ink, 255 * np.clip(al / 170., 0, 1), al).astype(np.uint8); ys, xs = np.where(al > 40)
+    lg = Image.fromarray(np.dstack([a, al]), 'RGBA').crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    lw = 500; lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
+    im.paste(lg, ((W - lw) // 2, 210), lg)
     f1 = ImageFont.truetype(FD + 'NanumSquareB.ttf', 26); t = f'{ep}   {name}'
-    d.text(((W - d.textlength(t, font=f1)) / 2, 142), t, font=f1, fill=(232, 176, 104))
+    d.text(((W - d.textlength(t, font=f1)) / 2, 134), t, font=f1, fill=(232, 176, 104))
     fs = ImageFont.truetype(FD + 'GowunBatang-Regular.ttf', 22)
-    d.text(((W - d.textlength(sub, font=fs)) / 2, 400), sub, font=fs, fill=(150, 146, 138))
+    d.text(((W - d.textlength(sub, font=fs)) / 2, 408), sub, font=fs, fill=(150, 146, 138))
     return im
 
 
@@ -214,8 +240,9 @@ def color_script(im, keep_s=0.30):
     a = cv2.cvtColor(np.asarray(im.convert('RGB')), cv2.COLOR_RGB2HSV)
     h, s, v = a[..., 0].astype(np.int16), a[..., 1].astype(np.float32), a[..., 2].astype(np.int16)
     red = (((h <= 7) | (h >= 172)) & (s > 80) & (v > 50))
-    amber = ((h >= 8) & (h <= 28) & (v > 185) & (s > 90))
-    keep = (red | amber).astype(np.float32)
+    def ramp(x, lo, hi): t = np.clip((x.astype(np.float32) - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t)
+    amber = ((h >= 8) & (h <= 28)) * ramp(v, 140, 215) * ramp(s, 112, 165)  # 경계를 부드럽게: 얼굴과 화면에 얼룩이 지지 않는다
+    keep = np.maximum(red.astype(np.float32), amber.astype(np.float32))
     keep = cv2.GaussianBlur(keep, (0, 0), 3)
     a[..., 1] = np.clip(s * (keep_s + (1 - keep_s) * keep), 0, 255).astype(np.uint8)
     return Image.fromarray(cv2.cvtColor(a, cv2.COLOR_HSV2RGB))
@@ -293,7 +320,38 @@ def crt_progress(im, box, lines):
     im.paste(scr, (x0, y0), scr)
 
 
+def soft_edge(im, top, bot):
+    """글자와 맞닿는 그림의 위·아래를 바탕색으로 녹인다. 말풍선과 내레이션 글자는 그대로 둔다"""
+    a = np.asarray(im).astype(np.float32); h = len(a); k = np.ones(h, np.float32)
+    def ramp(n): t = np.linspace(0, 1, n); return t * t * (3 - 2 * t)
+    if top: n = min(top, h // 4); k[:n] = ramp(n)
+    if bot: n = min(bot, h // 4); k[h - n:] = np.minimum(k[h - n:], ramp(n)[::-1])
+    k = np.repeat(k[:, None], a.shape[1], 1)
+    art = getattr(im, 'art', None)
+    if art is not None and art.size == im.size:
+        m = (np.abs(a - np.asarray(art).astype(np.float32)).max(2) > 5).astype(np.uint8)
+        m = cv2.GaussianBlur(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 1)
+        k = k + (1 - k) * m
+    k = k[..., None]
+    return Image.fromarray((a * k + np.array(BG, np.float32) * (1 - k)).astype(np.uint8))
+
+
+def soften():
+    """그림 다음(또는 앞)이 글자·여백이면 경계를 녹이고, 그림끼리 이어지면 칸 경계를 살린다"""
+    def pic(b):
+        if b[0] == 'gap': return None
+        a = np.asarray(b[1]); return bool((np.abs(a[[0, -1]].astype(int) - BG).max(2) > 6).mean() > .2)
+    kind = [pic(b) for b in blocks]
+    def near(i, step):
+        i += step
+        while 0 <= i < len(blocks) and kind[i] is None: i += step
+        return kind[i] if 0 <= i < len(blocks) else False
+    for i, b in enumerate(list(blocks)):
+        if kind[i]: blocks[i] = ('img', soft_edge(b[1], 0 if near(i, -1) else 90, 0 if near(i, 1) else 130))
+
+
 def finish(name, O):
+    soften()
     H = sum(b[1] if b[0] == 'gap' else b[1].height for b in blocks)
     out = Image.new('RGB', (W, H), BG); y = 0
     for k, b in blocks:
